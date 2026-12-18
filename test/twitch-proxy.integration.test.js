@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const security = require("../server/security");
 
+const clientFetch = globalThis.fetch;
 const PASSWORD = "twitch-proxy-integration-password-2026";
 const SECRET = "twitch-proxy-integration-secret-at-least-32-bytes";
 let server;
@@ -22,7 +23,7 @@ test.before(async () => {
   });
   baseUrl = `http://127.0.0.1:${server.address().port}`;
 
-  const login = await fetch(baseUrl + "/login", {
+  const login = await clientFetch(baseUrl + "/login", {
     method: "POST",
     redirect: "manual",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -31,7 +32,7 @@ test.before(async () => {
   assert.equal(login.status, 303);
   cookie = (login.headers.get("set-cookie") || "").split(";")[0];
   assert.match(cookie, /^wkt_session=/);
-  originalFetch = globalThis.fetch;
+  originalFetch = clientFetch;
 });
 
 test.after(async () => {
@@ -54,7 +55,7 @@ function requestHeaders(extra = {}) {
 }
 
 test("Twitch proxy rejects requests without same-origin context", async () => {
-  const response = await fetch(proxyUrl("https://usher.ttvnw.net/api/channel/hls/example.m3u8"), {
+  const response = await clientFetch(proxyUrl("https://usher.ttvnw.net/api/channel/hls/example.m3u8"), {
     headers: { cookie }
   });
   assert.equal(response.status, 403);
@@ -62,7 +63,7 @@ test("Twitch proxy rejects requests without same-origin context", async () => {
 });
 
 test("Twitch proxy rejects non-allowlisted upstream URLs", async () => {
-  const response = await fetch(proxyUrl("https://example.com/master.m3u8"), {
+  const response = await clientFetch(proxyUrl("https://example.com/master.m3u8"), {
     headers: requestHeaders()
   });
   assert.equal(response.status, 400);
@@ -84,7 +85,7 @@ test("Twitch proxy rewrites playlist variant URLs and returns safe headers", asy
     });
   };
 
-  const response = await fetch(proxyUrl("https://usher.ttvnw.net/api/channel/hls/example.m3u8"), {
+  const response = await clientFetch(proxyUrl("https://usher.ttvnw.net/api/channel/hls/example.m3u8"), {
     headers: requestHeaders()
   });
   assert.equal(response.status, 200);
@@ -102,7 +103,7 @@ test("Twitch proxy rejects redirects to hosts outside the allowlist", async () =
     headers: { location: "https://attacker.example/redirected.m3u8" }
   });
 
-  const response = await fetch(proxyUrl("https://usher.ttvnw.net/api/channel/hls/example.m3u8"), {
+  const response = await clientFetch(proxyUrl("https://usher.ttvnw.net/api/channel/hls/example.m3u8"), {
     headers: requestHeaders()
   });
   assert.equal(response.status, 502);
@@ -112,7 +113,7 @@ test("Twitch proxy rejects redirects to hosts outside the allowlist", async () =
 test("Twitch proxy converts upstream HTTP errors to 502", async () => {
   globalThis.fetch = async () => new Response("upstream unavailable", { status: 503 });
 
-  const response = await fetch(proxyUrl("https://usher.ttvnw.net/api/channel/hls/example.m3u8"), {
+  const response = await clientFetch(proxyUrl("https://usher.ttvnw.net/api/channel/hls/example.m3u8"), {
     headers: requestHeaders()
   });
   assert.equal(response.status, 502);
@@ -122,7 +123,7 @@ test("Twitch proxy converts upstream HTTP errors to 502", async () => {
 test("Twitch proxy rejects an oversized manifest", async () => {
   globalThis.fetch = async () => new Response("x".repeat(1024 * 1024 + 1), { status: 200 });
 
-  const response = await fetch(proxyUrl("https://usher.ttvnw.net/api/channel/hls/example.m3u8"), {
+  const response = await clientFetch(proxyUrl("https://usher.ttvnw.net/api/channel/hls/example.m3u8"), {
     headers: requestHeaders()
   });
   assert.equal(response.status, 502);
