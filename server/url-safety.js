@@ -21,7 +21,7 @@ function isPublicIp(ip){
  if((v>>32n)===0xffffn){const n=Number(v&0xffffffffn);return publicIPv4([(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join("."));}
  const first=Number(v>>112n);if(first<0x2000||first>0x3fff)return false;
  // IANA special-purpose/documentation allocations inside the global-unicast block.
- if((v>>105n)===BigInt(0x2001*512))return false; // 2001::/23 (Teredo, benchmarking, ORCHID, etc.)
+ if((v>>105n)===BigInt(0x2001*128))return false; // 2001::/23 (Teredo, benchmarking, ORCHID, etc.)
  if((v>>96n)===0x20010db8n)return false; // 2001:db8::/32 documentation
  if((v>>112n)===0x2002n)return false; // 6to4
  if((v>>108n)===0x3fff0n)return false; // 3fff::/20 documentation
