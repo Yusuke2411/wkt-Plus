@@ -117,7 +117,7 @@ test("Twitch proxy converts upstream HTTP errors to 502", async () => {
     headers: requestHeaders()
   });
   assert.equal(response.status, 502);
-  assert.match(await response.text(), /TwitchがHTTP 503を返しました/);
+  assert.match(await response.text(), /TwitchがHTTP 503\\s*を返しました/);
 });
 
 test("Twitch proxy rejects an oversized manifest", async () => {
