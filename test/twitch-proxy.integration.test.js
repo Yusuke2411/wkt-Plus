@@ -188,3 +188,49 @@ test("Twitch search suggestions return an empty list for a blank query", async (
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), []);
 });
+
+
+test("Twitch proxy converts upstream timeouts to a clear 502 response", async () => {
+  globalThis.fetch = async () => {
+    const error = new Error("The operation was aborted");
+    error.name = "TimeoutError";
+    throw error;
+  };
+
+  const response = await clientFetch(proxyUrl("https://usher.ttvnw.net/api/channel/hls/example.m3u8"), {
+    headers: requestHeaders()
+  });
+  assert.equal(response.status, 502);
+  assert.match(await response.text(), /Twitchへの接続がタイムアウトしました/);
+});
+
+test("Twitch proxy stops after the configured redirect limit", async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return new Response(null, {
+      status: 302,
+      headers: { location: "https://edge.playlist.ttvnw.net/redirect.m3u8" }
+    });
+  };
+
+  const response = await clientFetch(proxyUrl("https://usher.ttvnw.net/api/channel/hls/example.m3u8"), {
+    headers: requestHeaders()
+  });
+  assert.equal(response.status, 502);
+  assert.equal(calls, 3, "initial request plus at most two redirects");
+  assert.match(await response.text(), /リダイレクトが多すぎます/);
+});
+
+test("Twitch proxy rejects manifests whose declared Content-Length exceeds the limit", async () => {
+  globalThis.fetch = async () => new Response("small body", {
+    status: 200,
+    headers: { "content-length": String(1024 * 1024 + 1) }
+  });
+
+  const response = await clientFetch(proxyUrl("https://usher.ttvnw.net/api/channel/hls/example.m3u8"), {
+    headers: requestHeaders()
+  });
+  assert.equal(response.status, 502);
+  assert.match(await response.text(), /Content-Length/);
+});
