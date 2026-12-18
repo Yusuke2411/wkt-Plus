@@ -27,6 +27,8 @@ test("public IP validation rejects private and reserved ranges",()=>{
 test("safe URL fetch rejects non-HTTP schemes and non-standard ports",async()=>{
  await assert.rejects(()=>safeGet("file:///etc/passwd"),e=>e.code==="ERR_UNSAFE_URL");
  await assert.rejects(()=>safeGet("http://8.8.8.8:8080/"),e=>e.code==="ERR_UNSAFE_URL");
+ await assert.rejects(()=>safeGet("https://8.8.8.8:80/"),e=>e.code==="ERR_UNSAFE_URL");
+ await assert.rejects(()=>safeGet("http://8.8.8.8:443/"),e=>e.code==="ERR_UNSAFE_URL");
 });
 test("safe URL fetch rejects loopback destinations",async()=>{
  await assert.rejects(()=>safeGet("http://127.0.0.1/"),e=>e.code==="ERR_UNSAFE_URL");
