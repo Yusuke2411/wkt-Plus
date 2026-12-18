@@ -21,7 +21,7 @@ test("session tokens are signed and expire",()=>{
  assert.equal(security.verifySessionToken(t,"short",n),false);
 });
 test("public IP validation rejects private and reserved ranges",()=>{
- for(const ip of ["127.0.0.1","10.0.0.1","172.16.0.1","192.168.1.1","169.254.1.1","100.64.0.1","::1","fc00::1","fe80::1","2001:db8::1","::ffff:127.0.0.1"]) assert.equal(isPublicIp(ip),false,ip);
+ for(const ip of ["127.0.0.1","10.0.0.1","172.16.0.1","192.168.1.1","169.254.1.1","100.64.0.1","::1","fc00::1","fe80::1","2001:db8::1","2001:10::1","2001:20::1","2001:0:1::1","3fff::1","2002::1","::ffff:127.0.0.1"]) assert.equal(isPublicIp(ip),false,ip);
  for(const ip of ["1.1.1.1","8.8.8.8","2606:4700:4700::1111","::ffff:8.8.8.8"]) assert.equal(isPublicIp(ip),true,ip);
 });
 test("safe URL fetch rejects non-HTTP schemes and non-standard ports",async()=>{
