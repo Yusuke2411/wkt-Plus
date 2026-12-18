@@ -156,3 +156,16 @@ test("cross-site logout submissions are rejected", async () => {
   });
   assert.equal(response.status, 403);
 });
+
+
+test("same-site but cross-origin logout submissions are rejected", async () => {
+  const response = await fetch(baseUrl + "/logout", {
+    method: "POST",
+    redirect: "manual",
+    headers: {
+      "sec-fetch-site": "same-site",
+      origin: "https://untrusted-sibling.example"
+    }
+  });
+  assert.equal(response.status, 403);
+});
