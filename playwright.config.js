@@ -2,7 +2,7 @@
 const { defineConfig } = require("@playwright/test");
 
 module.exports = defineConfig({
-  testDir: "./test/e2e",
+  testDir: "./e2e",
   fullyParallel: false,
   reporter: "list",
   use: {
