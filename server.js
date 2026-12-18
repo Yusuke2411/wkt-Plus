@@ -10,6 +10,16 @@ const security = require("./server/security");
 const app = express();
 
 app.use(compression());
+// Apply security headers before static files so they cover assets and HTML responses.
+app.use((req, res, next) => {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Content-Security-Policy": "frame-ancestors 'self'"
+  });
+  next();
+});
 app.use(express.static(path.join(__dirname, "public")));
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
@@ -30,10 +40,10 @@ function isCrossSite(req) {
 app.use((req, res, next) => {
   if (isPublicPath(req.path)) return next();
   const dest = req.get("sec-fetch-dest");
-  const isPage = req.get("sec-fetch-mode") === "navigate" &&
-    (dest === "document" || dest === "iframe" || dest === "frame") &&
+  const isTopLevelPage = req.get("sec-fetch-mode") === "navigate" &&
+    dest === "document" &&
     (req.method === "GET" || req.method === "HEAD");
-  if (isCrossSite(req) && !isPage) return res.status(403).json({ error: "forbidden" });
+  if (isCrossSite(req) && !isTopLevelPage) return res.status(403).json({ error: "forbidden" });
   next();
 });
 app.set("trust proxy", 1);
