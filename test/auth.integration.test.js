@@ -124,3 +124,35 @@ test("login rate limit blocks the sixth attempt in a 15-minute window", async ()
   assert.equal(limited.status, 429);
   assert.match(await limited.text(), /試行回数が上限に達しました/);
 });
+
+
+test("existing YouTube and SoundCloud routes remain behind authentication", async () => {
+  const protectedPaths = ["/wkt/yt/edurl", "/wakams/", "/wakams/f"];
+  for (const path of protectedPaths) {
+    const response = await fetch(baseUrl + path, { redirect: "manual" });
+    assert.equal(response.status, 401, path + " must require login");
+    assert.deepEqual(await response.json(), { error: "login required" });
+  }
+});
+
+test("authenticated SoundCloud landing and favorites pages still render", async () => {
+  const login = await postLogin(PASSWORD, "198.51.100.21");
+  assert.equal(login.status, 303);
+  const cookie = (login.headers.get("set-cookie") || "").split(";")[0];
+  assert.match(cookie, /^wkt_session=/);
+
+  for (const path of ["/wakams/", "/wakams/f"]) {
+    const response = await fetch(baseUrl + path, { headers: { cookie } });
+    assert.equal(response.status, 200, path + " should render after login");
+    assert.match(response.headers.get("content-type") || "", /text\/html/);
+  }
+});
+
+test("cross-site logout submissions are rejected", async () => {
+  const response = await fetch(baseUrl + "/logout", {
+    method: "POST",
+    redirect: "manual",
+    headers: { origin: "https://attacker.example" }
+  });
+  assert.equal(response.status, 403);
+});
