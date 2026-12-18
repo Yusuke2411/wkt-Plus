@@ -5,6 +5,7 @@ const compression = require("compression");
 const bodyParser = require("body-parser");
 const serverYt = require("./server/youtube.js");
 const cookieParser = require("cookie-parser");
+const security = require("./server/security");
 
 const app = express();
 
@@ -14,35 +15,59 @@ app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 app.use(bodyParser.urlencoded({ extended: true }));
 
-// ② 他のサイトからの呼び出しを拒否する (他サイトのJavaScript、画像・フォーム送信など)。
-//    他サイトからの「ページ移動」(リンクで開く・iframeに埋め込む。どちらもGET)だけは許可する。
-//    CORSは使わないので、他サイトのJavaScriptはこのサイトの中身を読めない。
+// Public assets are served above. Only login endpoints are public pages.
+function isPublicPath(pathname) {
+  const p = String(pathname || "").toLowerCase().replace(/\/+$/, "") || "/";
+  return p === "/login" || p === "/favicon.ico";
+}
 function isCrossSite(req) {
-    const site = req.get("sec-fetch-site");
-    if (site) return site === "cross-site";
-    const origin = req.get("origin"); // Sec-Fetch-* を送らない古いブラウザ向けの確認
-    if (!origin) return false;
-    try { return new URL(origin).host !== req.get("host"); } catch (e) { return true; }
+  const site = req.get("sec-fetch-site");
+  if (site) return site.toLowerCase() === "cross-site";
+  const origin = req.get("origin");
+  if (!origin) return false;
+  try { return new URL(origin).host !== req.get("host"); } catch { return true; }
 }
 app.use((req, res, next) => {
-    const dest = req.get("sec-fetch-dest");
-    const isPage = req.get("sec-fetch-mode") === "navigate" && (dest === "document" || dest === "iframe" || dest === "frame") && (req.method === "GET" || req.method === "HEAD");
-    if (isCrossSite(req) && !isPage) return res.status(403).json({ error: "forbidden" });
-    next();
+  if (isPublicPath(req.path)) return next();
+  const dest = req.get("sec-fetch-dest");
+  const isPage = req.get("sec-fetch-mode") === "navigate" &&
+    (dest === "document" || dest === "iframe" || dest === "frame") &&
+    (req.method === "GET" || req.method === "HEAD");
+  if (isCrossSite(req) && !isPage) return res.status(403).json({ error: "forbidden" });
+  next();
 });
 app.set("trust proxy", 1);
 app.use(cookieParser());
 
-// ① ログイン確認: public配下のファイル(上の express.static)と /login だけは、ログインなしで使える。それ以外はすべてログインが必要
+// Server-side signed sessions. Credentials and signing keys are never sent to the browser.
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+const loginAttempts = new Map();
+function isPageNavigation(req) {
+  if (req.get("sec-fetch-mode") === "navigate") return true;
+  if (req.method !== "GET" && req.method !== "HEAD") return false;
+  return /\btext\/html\b/i.test(req.get("accept") || "");
+}
+function attemptAllowed(ip) {
+  const now = Date.now();
+  let entry = loginAttempts.get(ip);
+  if (!entry || now >= entry.resetAt) {
+    entry = { count: 0, resetAt: now + 15 * 60 * 1000 };
+    loginAttempts.set(ip, entry);
+  }
+  if (entry.count >= 5) return false;
+  entry.count += 1;
+  if (loginAttempts.size > 5000) {
+    for (const [key, value] of loginAttempts) if (now >= value.resetAt) loginAttempts.delete(key);
+  }
+  return true;
+}
 app.use((req, res, next) => {
-    if (req.cookies.loginok === "ok" || req.path === "/login" || req.path === "/login/") return next();
-    // アドレスバーなどで開いた(ページ移動)場合は /login へ。画面内の通信(fetch・画像など)には401を返す
-    const mode = req.get("sec-fetch-mode");
-    const navigating = mode ? mode === "navigate" : req.accepts(["json", "html"]) === "html";
-    if (navigating) return res.redirect("/login");
-    res.status(401).json({ error: "login required" });
+  if (isPublicPath(req.path)) return next();
+  if (security.verifySessionToken(req.cookies && req.cookies.wkt_session, process.env.WKT_SESSION_SECRET)) return next();
+  res.set("Cache-Control", "no-store");
+  if (isPageNavigation(req)) return res.redirect(302, "/login");
+  return res.status(401).json({ error: "login required" });
 });
-
 app.get('/', (req, res) => {
   if (req.query.r === 'y') {
     res.render("home/index");
@@ -63,7 +88,37 @@ app.use("/wakams", require("./routes/music"));
 app.use("/blog", require("./routes/blog"));
 
 app.get('/login', (req, res) => {
-    res.render('home/login');
+  res.set("Cache-Control", "no-store");
+  res.render("home/login", { error: req.query.error ? "認証情報を確認してください。" : "" });
+});
+app.post('/login', async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (req.get("sec-fetch-site") === "cross-site") return res.status(403).send("Forbidden");
+  const origin = req.get("origin");
+  if (origin) {
+    try { if (new URL(origin).host !== req.get("host")) return res.status(403).send("Forbidden"); }
+    catch { return res.status(403).send("Forbidden"); }
+  }
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  if (!attemptAllowed(ip)) return res.status(429).render("home/login", { error: "試行回数が上限に達しました。15分後に再試行してください。" });
+  const password = req.body && req.body.password;
+  const passwordHash = process.env.WKT_PASSWORD_HASH;
+  const sessionSecret = process.env.WKT_SESSION_SECRET;
+  if (!passwordHash || !sessionSecret || Buffer.byteLength(sessionSecret) < 32) {
+    return res.status(503).render("home/login", { error: "サーバー管理者による認証設定が必要です。" });
+  }
+  let valid = false;
+  try { valid = typeof password === "string" && password.length <= 1024 && await security.verifyPassword(password, passwordHash); }
+  catch (error) { console.error("Login verification error:", error.message); }
+  if (!valid) return res.status(401).render("home/login", { error: "認証情報を確認してください。" });
+  loginAttempts.delete(ip);
+  const token = security.createSessionToken(sessionSecret, Date.now(), SESSION_TTL_MS);
+  res.cookie("wkt_session", token, { httpOnly: true, secure: req.secure, sameSite: "lax", path: "/", maxAge: SESSION_TTL_MS });
+  return res.redirect(303, "/wkt");
+});
+app.post('/logout', (req, res) => {
+  res.clearCookie("wkt_session", { httpOnly: true, secure: req.secure, sameSite: "lax", path: "/" });
+  res.redirect(303, "/login");
 });
 
 app.get('/watch', (req, res) => {
