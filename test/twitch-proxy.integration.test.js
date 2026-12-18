@@ -129,3 +129,22 @@ test("Twitch proxy rejects an oversized manifest", async () => {
   assert.equal(response.status, 502);
   assert.match(await response.text(), /マニフェストが大きすぎます/);
 });
+
+
+test("Twitch pages and proxy require an authenticated session", async () => {
+  const paths = [
+    "/other/ttv",
+    "/other/ttv/suggest?q=game",
+    "/other/ttv/cat/example-game",
+    "/other/ttv/ch/example_channel",
+    "/other/ttv/l/example_channel",
+    "/other/ttv/v/123456789",
+    "/other/ttv/c/example-clip",
+    "/other/ttv/proxy?u=" + encodeURIComponent("https://usher.ttvnw.net/api/channel/hls/example.m3u8")
+  ];
+  for (const path of paths) {
+    const response = await clientFetch(baseUrl + path, { redirect: "manual" });
+    assert.equal(response.status, 401, path + " must require login");
+    assert.deepEqual(await response.json(), { error: "login required" });
+  }
+});
