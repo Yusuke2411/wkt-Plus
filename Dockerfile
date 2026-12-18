@@ -7,7 +7,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # KoyebのBuildpackエラーを回避するため、ここで強制インストール
-RUN npm install --legacy-peer-deps
+RUN npm ci --legacy-peer-deps
 
 # ソースコードをコピー
 COPY . .
