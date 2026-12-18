@@ -32,7 +32,9 @@ function isPublicPath(pathname) {
 }
 function isCrossSite(req) {
   const site = req.get("sec-fetch-site");
-  if (site) return site.toLowerCase() === "cross-site";
+  if (site && site.toLowerCase() === "cross-site") return true;
+  // Sec-Fetch-Site: same-site だけでは同一オリジンを保証しない。
+  // sibling subdomain からの CSRF も防ぐため、Origin があれば常に Host と照合する。
   const origin = req.get("origin");
   if (!origin) return false;
   try { return new URL(origin).host !== req.get("host"); } catch { return true; }
