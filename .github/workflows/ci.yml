@@ -17,6 +17,6 @@ jobs:
         run: |
           npm audit --json > /tmp/npm-audit.json || true
           npm ls axios soundcloud-downloader --all || true
-          node -e 'const a=require("/tmp/npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via,effects:v.effects,nodes:v.nodes,advisories:v.via.filter(x=>typeof x==="object").map(x=>({title:x.title,url:x.url,range:x.range,cwe:x.cwe}))})); console.log("Vulnerability totals:", JSON.stringify(a.metadata && a.metadata.vulnerabilities || {}))'
+          node -e 'const a=require("/tmp/npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via,effects:v.effects,nodes:v.nodes,advisories:v.via.filter(x=>typeof x==="object").map(x=>({title:x.title,url:x.url,range:x.range,cwe:x.cwe}))})); const totals=(a.metadata && a.metadata.vulnerabilities)||{}; console.log("Vulnerability totals:", JSON.stringify(totals)); if ((totals.high||0)>0 || (totals.critical||0)>0) process.exitCode=1'
       - name: Syntax check server and controller JavaScript
         run: find server controllers routes scripts -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
