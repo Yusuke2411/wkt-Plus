@@ -27,10 +27,13 @@
   "bugs": {
     "email": ""
   },
-  "devDependencies": {},
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
+  },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "test:e2e": "playwright test"
   },
   "overrides": {
     "axios": "1.22.0"
