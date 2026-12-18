@@ -101,7 +101,7 @@ test("valid login creates an HttpOnly SameSite=Lax session", async () => {
   });
   assert.equal(logout.status, 303);
   assert.equal(logout.headers.get("location"), "/login");
-  assert.match(logout.headers.get("set-cookie") || "", /Max-Age=0/i);
+  assert.match(logout.headers.get("set-cookie") || "", /Expires=Thu, 01 Jan 1970/i);
 
   const afterLogout = await fetch(baseUrl + "/app", { redirect: "manual" });
   assert.equal(afterLogout.status, 401);
