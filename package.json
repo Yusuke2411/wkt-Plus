@@ -7,7 +7,7 @@
     "express": "^4.21.2",
     "compression": "^1.8.0",
     "ejs": "^3.1.10",
-    "axios": "^1.8.1",
+    "axios": "1.22.0",
     "ytsr": "latest",
     "cookie-parser": "^1.4.7",
     "soundcloud-downloader": "^1.0.0",
@@ -31,5 +31,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test"
+  },
+  "overrides": {
+    "axios": "1.22.0"
   }
 }
