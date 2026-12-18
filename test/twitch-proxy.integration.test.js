@@ -148,3 +148,43 @@ test("Twitch pages and proxy require an authenticated session", async () => {
     assert.deepEqual(await response.json(), { error: "login required" });
   }
 });
+
+test("Twitch routes reject malformed category, channel, VOD, and clip identifiers", async () => {
+  const paths = [
+    "/other/ttv/cat/invalid!",
+    "/other/ttv/cat/example-game/unknown",
+    "/other/ttv/ch/invalid!",
+    "/other/ttv/ch/example_channel/unknown",
+    "/other/ttv/l/invalid!",
+    "/other/ttv/v/not-a-number",
+    "/other/ttv/c/invalid!"
+  ];
+
+  for (const path of paths) {
+    const response = await clientFetch(baseUrl + path, {
+      headers: { cookie },
+      redirect: "manual"
+    });
+    assert.ok(
+      response.status === 400 || response.status === 404,
+      path + " should reject malformed input without contacting Twitch"
+    );
+  }
+});
+
+test("Twitch search redirects blank queries to the category home", async () => {
+  const response = await clientFetch(baseUrl + "/other/ttv/s?q=%20%20", {
+    headers: { cookie },
+    redirect: "manual"
+  });
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get("location"), "/other/ttv/");
+});
+
+test("Twitch search suggestions return an empty list for a blank query", async () => {
+  const response = await clientFetch(baseUrl + "/other/ttv/suggest?q=%20", {
+    headers: { cookie }
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), []);
+});
