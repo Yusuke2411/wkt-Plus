@@ -6,7 +6,7 @@ const {isPublicIp,safeGet}=require("../server/url-safety");
 
 test("password hashes verify only the original password",async()=>{
  const h=await security.hashPassword("a-long-test-password-123");
- assert.match(h,/^scrypt\\$[a-f0-9]{32}\\$[a-f0-9]{128}$/);
+ assert.match(h,/^scrypt\$[a-f0-9]{32}\$[a-f0-9]{128}$/);
  assert.equal(await security.verifyPassword("a-long-test-password-123",h),true);
  assert.equal(await security.verifyPassword("wrong-password-123",h),false);
 });
