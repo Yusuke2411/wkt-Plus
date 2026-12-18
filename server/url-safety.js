@@ -29,7 +29,7 @@ function isPublicIp(ip){
 }
 async function safeGet(raw,options={}){
  let u;try{u=new URL(String(raw));}catch{throw Object.assign(new Error("有効なURLを指定してください。"),{code:"ERR_UNSAFE_URL"});}
- if(!["http:","https:"].includes(u.protocol)||u.username||u.password||(u.port&&!["80","443"].includes(u.port)))throw Object.assign(new Error("HTTP/HTTPSの標準ポートを使う公開URLのみ利用できます。"),{code:"ERR_UNSAFE_URL"});
+ if(!["http:","https:"].includes(u.protocol)||u.username||u.password||(u.port&&u.port!==(u.protocol==="http:"?"80":"443")))throw Object.assign(new Error("HTTP/HTTPSの標準ポートを使う公開URLのみ利用できます。"),{code:"ERR_UNSAFE_URL"});
  const host=u.hostname.replace(/^\[|\]$/g,"");let records;
  try{records=await dns.lookup(host,{all:true,verbatim:true});}catch{throw Object.assign(new Error("接続先ホストを解決できません。"),{code:"ERR_UNSAFE_URL"});}
  if(!records.length||records.some(r=>!isPublicIp(r.address)))throw Object.assign(new Error("プライベートネットワークや予約済みアドレスへの接続は許可されていません。"),{code:"ERR_UNSAFE_URL"});
