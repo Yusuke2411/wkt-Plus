@@ -50,8 +50,8 @@ function rewriteHtml(input, targetUrl) {
 
   // Route only navigational anchors back through the authenticated proxy.
   // Resource links (for example stylesheets) stay on their original public URL.
-  html = html.replace(/<a\\b([^>]*)>/gi, (tag, attributes) => {
-    const rewritten = attributes.replace(/\\bhref\\s*=\\s*(["'])(.*?)\\1/i, (match, quote, raw) => {
+  html = html.replace(/<a\b([^>]*)>/gi, (tag, attributes) => {
+    const rewritten = attributes.replace(/\bhref\s*=\s*(["'])(.*?)\1/i, (match, quote, raw) => {
       const value = raw.trim();
       if (!value || value.startsWith("#") || /^(mailto:|tel:)/i.test(value)) return match;
       try {
@@ -62,8 +62,8 @@ function rewriteHtml(input, targetUrl) {
     return "<a" + rewritten + ">";
   });
 
-  html = html.replace(/<link\\b([^>]*)>/gi, (tag, attributes) => {
-    const rewritten = attributes.replace(/\\bhref\\s*=\\s*(["'])(.*?)\\1/i, (match, quote, raw) => {
+  html = html.replace(/<link\b([^>]*)>/gi, (tag, attributes) => {
+    const rewritten = attributes.replace(/\bhref\s*=\s*(["'])(.*?)\1/i, (match, quote, raw) => {
       try { return "href=" + quote + escapeAttribute(new URL(raw, target).href) + quote; }
       catch { return ""; }
     });
