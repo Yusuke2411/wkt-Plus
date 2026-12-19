@@ -191,7 +191,7 @@ test("authenticated read-only proxy iframe navigation is allowed across site bou
   });
   // It reaches proxy URL validation (400), rather than being rejected by CSRF middleware (403).
   assert.equal(response.status, 400);
-  assert.match(await response.text(), /公開URL|標準ポート/);
+  assert.match(await response.text(), /プライベートネットワーク/);
 });
 
 test("cross-site logout submissions are rejected", async () => {
