@@ -26,9 +26,9 @@ test("proxy removes scripts, forms, embedded documents and event handlers", () =
 
 test("proxy does not rewrite fragment, mailto or telephone links", () => {
   const result = rewriteHtml('<a href="#part">Part</a><a href="mailto:a@example.com">Mail</a><a href="tel:123">Call</a>', "https://example.com/");
-  assert.match(result, 'href="#part"');
-  assert.match(result, 'href="mailto:a@example.com"');
-  assert.match(result, 'href="tel:123"');
+  assert.ok(result.includes('href="#part"'));
+  assert.ok(result.includes('href="mailto:a@example.com"'));
+  assert.ok(result.includes('href="tel:123"'));
 });
 
 test("proxy blocks javascript URL attributes", () => {
