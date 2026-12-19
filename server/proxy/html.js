@@ -48,16 +48,26 @@ function rewriteHtml(input, targetUrl) {
   html = html.replace(/\s(srcdoc)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
   html = html.replace(/\s(href|src|action|formaction)\s*=\s*(["'])\s*(?:javascript|vbscript|data):[\s\S]*?\2/gi, "");
 
-  // Route navigational links back through the authenticated proxy. Static assets
-  // remain ordinary HTTPS resources and cannot access the parent page.
-  html = html.replace(/\s(href)\s*=\s*(["'])(.*?)\2/gi, (match, attr, quote, raw) => {
-    const value = raw.trim();
-    if (!value || value.startsWith("#") || /^(mailto:|tel:)/i.test(value)) return match;
-    try {
-      const absolute = new URL(value, target).href;
-      const proxyUrl = "/proxy/content?url=" + encodeURIComponent(absolute);
-      return " href=" + quote + escapeAttribute(proxyUrl) + quote;
-    } catch { return ""; }
+  // Route only navigational anchors back through the authenticated proxy.
+  // Resource links (for example stylesheets) stay on their original public URL.
+  html = html.replace(/<a\\b([^>]*)>/gi, (tag, attributes) => {
+    const rewritten = attributes.replace(/\\bhref\\s*=\\s*(["'])(.*?)\\1/i, (match, quote, raw) => {
+      const value = raw.trim();
+      if (!value || value.startsWith("#") || /^(mailto:|tel:)/i.test(value)) return match;
+      try {
+        const absolute = new URL(value, target).href;
+        return "href=" + quote + escapeAttribute("/proxy/content?url=" + encodeURIComponent(absolute)) + quote;
+      } catch { return ""; }
+    });
+    return "<a" + rewritten + ">";
+  });
+
+  html = html.replace(/<link\\b([^>]*)>/gi, (tag, attributes) => {
+    const rewritten = attributes.replace(/\\bhref\\s*=\\s*(["'])(.*?)\\1/i, (match, quote, raw) => {
+      try { return "href=" + quote + escapeAttribute(new URL(raw, target).href) + quote; }
+      catch { return ""; }
+    });
+    return "<link" + rewritten + ">";
   });
 
   // Resolve resource URLs against the requested page; scripts and active embeds
