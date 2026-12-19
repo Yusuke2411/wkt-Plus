@@ -2,19 +2,28 @@
 const crypto=require("node:crypto");
 const {promisify}=require("node:util");
 const scrypt=promisify(crypto.scrypt);
-const KEY_LENGTH=64, MAX_TTL=8*60*60*1000;
+const pbkdf2=promisify(crypto.pbkdf2);
+const KEY_LENGTH=64, PBKDF2_ITERATIONS=600000, MAX_TTL=8*60*60*1000;
 function validSecret(secret){return typeof secret==="string"&&Buffer.byteLength(secret,"utf8")>=32;}
 function safeEqual(a,b){const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&crypto.timingSafeEqual(x,y);}
 async function hashPassword(password){
  if(typeof password!=="string"||password.length<14||password.length>1024)throw new Error("Password must be between 14 and 1024 characters.");
- const salt=crypto.randomBytes(16),derived=await scrypt(password,salt,KEY_LENGTH);
- return "scrypt$"+salt.toString("hex")+"$"+Buffer.from(derived).toString("hex");
+ const salt=crypto.randomBytes(16);
+ const derived=await pbkdf2(password,salt,PBKDF2_ITERATIONS,KEY_LENGTH,"sha256");
+ return "pbkdf2-sha256$"+PBKDF2_ITERATIONS+"$"+salt.toString("hex")+"$"+derived.toString("hex");
 }
 async function verifyPassword(password,encoded){
  if(typeof password!=="string"||typeof encoded!=="string")return false;
- const m=/^scrypt\$([a-f0-9]{32})\$([a-f0-9]{128})$/.exec(encoded);if(!m)return false;
- const actual=Buffer.from(await scrypt(password,Buffer.from(m[1],"hex"),KEY_LENGTH));
- return crypto.timingSafeEqual(actual,Buffer.from(m[2],"hex"));
+ const pbkdf2Match=/^pbkdf2-sha256\$(\d{6})\$([a-f0-9]{32})\$([a-f0-9]{128})$/.exec(encoded);
+ if(pbkdf2Match&&Number(pbkdf2Match[1])===PBKDF2_ITERATIONS){
+  const actual=await pbkdf2(password,Buffer.from(pbkdf2Match[2],"hex"),PBKDF2_ITERATIONS,KEY_LENGTH,"sha256");
+  return crypto.timingSafeEqual(actual,Buffer.from(pbkdf2Match[3],"hex"));
+ }
+ // Backward compatibility: existing Netlify hashes continue to work until replaced.
+ const legacyMatch=/^scrypt\$([a-f0-9]{32})\$([a-f0-9]{128})$/.exec(encoded);
+ if(!legacyMatch)return false;
+ const actual=Buffer.from(await scrypt(password,Buffer.from(legacyMatch[1],"hex"),KEY_LENGTH));
+ return crypto.timingSafeEqual(actual,Buffer.from(legacyMatch[2],"hex"));
 }
 function createSessionToken(secret,now=Date.now(),ttlMs=MAX_TTL){
  if(!validSecret(secret))throw new Error("WKT_SESSION_SECRET must contain at least 32 bytes.");

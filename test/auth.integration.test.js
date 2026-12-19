@@ -2,10 +2,41 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const security = require("../server/security");
 
 const PASSWORD = "integration-test-password-2026";
 const SESSION_SECRET = "integration-test-session-secret-32-bytes-minimum";
+
+test("password hashes use PBKDF2-HMAC-SHA-256 with a unique salt", async () => {
+  const first = await security.hashPassword(PASSWORD);
+  const second = await security.hashPassword(PASSWORD);
+  assert.match(first, /^pbkdf2-sha256\$600000\$[a-f0-9]{32}\$[a-f0-9]{128}$/);
+  assert.match(second, /^pbkdf2-sha256\$600000\$[a-f0-9]{32}\$[a-f0-9]{128}$/);
+  assert.notEqual(first, second);
+  assert.equal(await security.verifyPassword(PASSWORD, first), true);
+  assert.equal(await security.verifyPassword(PASSWORD, second), true);
+  assert.equal(await security.verifyPassword("incorrect-password", first), false);
+});
+
+test("legacy scrypt password hashes remain verifiable during migration", async () => {
+  const salt = Buffer.from("00112233445566778899aabbccddeeff", "hex");
+  const derived = crypto.scryptSync(PASSWORD, salt, 64);
+  const legacyHash = "scrypt$" + salt.toString("hex") + "$" + derived.toString("hex");
+  assert.equal(await security.verifyPassword(PASSWORD, legacyHash), true);
+  assert.equal(await security.verifyPassword("incorrect-password", legacyHash), false);
+});
+
+test("malformed and unsupported password hashes are rejected", async () => {
+  assert.equal(await security.verifyPassword(PASSWORD, "sha256$deadbeef"), false);
+  assert.equal(await security.verifyPassword(PASSWORD, "pbkdf2-sha256$1$deadbeef$deadbeef"), false);
+  assert.equal(await security.verifyPassword(PASSWORD, null), false);
+});
+
+test("password length validation is retained", async () => {
+  await assert.rejects(() => security.hashPassword("short"), /14 and 1024 characters/);
+  await assert.rejects(() => security.hashPassword("x".repeat(1025)), /14 and 1024 characters/);
+});
 
 let server;
 let baseUrl;
@@ -125,7 +156,6 @@ test("login rate limit blocks the sixth attempt in a 15-minute window", async ()
   assert.match(await limited.text(), /試行回数が上限に達しました/);
 });
 
-
 test("existing YouTube and SoundCloud routes remain behind authentication", async () => {
   const protectedPaths = ["/wkt/yt/edurl", "/wakams/", "/wakams/f"];
   for (const path of protectedPaths) {
@@ -156,7 +186,6 @@ test("cross-site logout submissions are rejected", async () => {
   });
   assert.equal(response.status, 403);
 });
-
 
 test("same-site but cross-origin logout submissions are rejected", async () => {
   const response = await fetch(baseUrl + "/logout", {
