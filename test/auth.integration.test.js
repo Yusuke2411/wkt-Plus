@@ -157,7 +157,7 @@ test("login rate limit blocks the sixth attempt in a 15-minute window", async ()
 });
 
 test("existing YouTube and SoundCloud routes remain behind authentication", async () => {
-  const protectedPaths = ["/wkt/yt/edurl", "/wakams/", "/wakams/f"];
+  const protectedPaths = ["/wkt/yt/edurl", "/wakams/", "/wakams/f", "/proxy/"];
   for (const path of protectedPaths) {
     const response = await fetch(baseUrl + path, { redirect: "manual" });
     assert.equal(response.status, 401, path + " must require login");
@@ -171,7 +171,7 @@ test("authenticated SoundCloud landing and favorites pages still render", async 
   const cookie = (login.headers.get("set-cookie") || "").split(";")[0];
   assert.match(cookie, /^wkt_session=/);
 
-  for (const path of ["/wakams/", "/wakams/f"]) {
+  for (const path of ["/wakams/", "/wakams/f", "/proxy/"]) {
     const response = await fetch(baseUrl + path, { headers: { cookie } });
     assert.equal(response.status, 200, path + " should render after login");
     assert.match(response.headers.get("content-type") || "", /text\/html/);
