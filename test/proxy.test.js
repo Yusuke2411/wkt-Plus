@@ -24,6 +24,12 @@ test("proxy removes scripts, forms, embedded documents and event handlers", () =
   assert.match(result, /https:\/\/example.com\/image.png/);
 });
 
+test("proxy keeps stylesheet links external while rewriting page anchors", () => {
+  const result = rewriteHtml('<link rel="stylesheet" href="/site.css"><a href="/next">Next</a>', "https://example.com/start");
+  assert.ok(result.includes('href="https://example.com/site.css"'));
+  assert.ok(result.includes('href="/proxy/content?url=https%3A%2F%2Fexample.com%2Fnext"'));
+});
+
 test("proxy does not rewrite fragment, mailto or telephone links", () => {
   const result = rewriteHtml('<a href="#part">Part</a><a href="mailto:a@example.com">Mail</a><a href="tel:123">Call</a>', "https://example.com/");
   assert.ok(result.includes('href="#part"'));
