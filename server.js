@@ -94,6 +94,7 @@ app.get('/app', (req, res) => {
 
 app.use("/wkt", require("./routes/wakametube"));
 app.use("/game", require("./routes/game"));
+app.use("/proxy", require("./routes/proxy"));
 app.use("/tools", require("./routes/tools"));
 app.use("/other", require("./routes/other"));
 app.use("/wakams", require("./routes/music"));
