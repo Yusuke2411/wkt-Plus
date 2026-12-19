@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web Proxy | wkt-Plus</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#111827;color:#f9fafb}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:flex;flex-direction:column}
+    header{padding:14px 18px;background:#1f2937;border-bottom:1px solid #374151;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+    a{color:#93c5fd;text-decoration:none}
+    .brand{font-weight:700;font-size:18px;margin-right:auto}
+    main{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1;min-height:0}
+    form{display:flex;gap:8px}
+    input{min-width:0;flex:1;padding:12px;border:1px solid #4b5563;border-radius:9px;background:#fff;color:#111827;font-size:16px}
+    button{border:0;border-radius:9px;background:#2563eb;color:white;padding:11px 16px;font-size:15px;cursor:pointer}
+    button:disabled{opacity:.55;cursor:wait}
+    nav{display:flex;gap:8px;flex-wrap:wrap}
+    nav button{background:#374151}
+    #status{min-height:1.4em;color:#cbd5e1;font-size:13px}
+    iframe{width:100%;flex:1;min-height:55vh;border:0;border-radius:10px;background:white}
+    .notice{font-size:12px;color:#9ca3af;line-height:1.5}
+    @media(max-width:600px){header{padding:12px}main{padding:10px}form{flex-direction:column}iframe{min-height:65vh}}
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/tools">wkt-Plus / Web Proxy</a>
+    <a href="/wkt">ホーム</a>
+  </header>
+  <main>
+    <form id="proxy-form">
+      <input id="url" name="url" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com" maxlength="2048" required>
+      <button id="open" type="submit">サイトを開く</button>
+    </form>
+    <nav aria-label="ページ操作">
+      <button type="button" id="back">戻る</button>
+      <button type="button" id="forward">進む</button>
+      <button type="button" id="reload">再読み込み</button>
+      <button type="button" id="home">ホーム</button>
+    </nav>
+    <div id="status" role="status" aria-live="polite">URLを入力してサイトを開いてください。</div>
+    <iframe id="viewer" title="プロキシ経由のWebページ" sandbox="" referrerpolicy="no-referrer"></iframe>
+    <p class="notice">初期バージョンは読み取り専用です。JavaScript、フォーム送信、外部サイトへのログイン、動画などの一部機能は利用できません。接続先は公開HTTP/HTTPSサイトに限られます。</p>
+  </main>
+  <script>
+    (() => {
+      const form = document.getElementById("proxy-form");
+      const input = document.getElementById("url");
+      const frame = document.getElementById("viewer");
+      const status = document.getElementById("status");
+      const openButton = document.getElementById("open");
+      const history = [];
+      let index = -1;
+
+      function navigate(value, addHistory = true) {
+        let target;
+        try {
+          target = new URL(value);
+          if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) throw new Error();
+        } catch {
+          status.textContent = "HTTPまたはHTTPSの有効なURLを入力してください。";
+          return;
+        }
+        if (target.href.length > 2048) {
+          status.textContent = "URLは2048文字以内にしてください。";
+          return;
+        }
+        if (addHistory) {
+          history.splice(index + 1);
+          history.push(target.href);
+          index = history.length - 1;
+        }
+        input.value = target.href;
+        openButton.disabled = true;
+        status.textContent = "ページを取得しています…";
+        frame.src = "/proxy/content?url=" + encodeURIComponent(target.href);
+      }
+
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        navigate(input.value);
+      });
+      frame.addEventListener("load", () => {
+        openButton.disabled = false;
+        status.textContent = "ページの読み込みが完了しました。";
+      });
+      frame.addEventListener("error", () => {
+        openButton.disabled = false;
+        status.textContent = "ページを読み込めませんでした。";
+      });
+      document.getElementById("back").addEventListener("click", () => {
+        if (index > 0) { index--; navigate(history[index], false); }
+      });
+      document.getElementById("forward").addEventListener("click", () => {
+        if (index + 1 < history.length) { index++; navigate(history[index], false); }
+      });
+      document.getElementById("reload").addEventListener("click", () => {
+        if (index >= 0) navigate(history[index], false);
+      });
+      document.getElementById("home").addEventListener("click", () => {
+        frame.src = "about:blank";
+        input.value = "";
+        status.textContent = "URLを入力してサイトを開いてください。";
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -42,10 +42,20 @@ function isCrossSite(req) {
 app.use((req, res, next) => {
   if (isPublicPath(req.path)) return next();
   const dest = req.get("sec-fetch-dest");
-  const isTopLevelPage = req.get("sec-fetch-mode") === "navigate" &&
+  const mode = req.get("sec-fetch-mode");
+  const isTopLevelPage = mode === "navigate" &&
     dest === "document" &&
     (req.method === "GET" || req.method === "HEAD");
-  if (isCrossSite(req) && !isTopLevelPage) return res.status(403).json({ error: "forbidden" });
+  // The isolated proxy iframe has an opaque origin. Permit only its read-only
+  // HTML navigation endpoint across site boundaries; the normal session check
+  // and SSRF-safe upstream fetch still run below. Never extend this to writes.
+  const isProxyFrameNavigation = req.method === "GET" &&
+    req.path === "/proxy/content" &&
+    mode === "navigate" &&
+    dest === "iframe";
+  if (isCrossSite(req) && !isTopLevelPage && !isProxyFrameNavigation) {
+    return res.status(403).json({ error: "forbidden" });
+  }
   next();
 });
 app.set("trust proxy", 1);
@@ -94,6 +104,7 @@ app.get('/app', (req, res) => {
 
 app.use("/wkt", require("./routes/wakametube"));
 app.use("/game", require("./routes/game"));
+app.use("/proxy", require("./routes/proxy"));
 app.use("/tools", require("./routes/tools"));
 app.use("/other", require("./routes/other"));
 app.use("/wakams", require("./routes/music"));
